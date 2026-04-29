@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from typing import Iterable
 
 import gradio as gr
@@ -6,7 +8,13 @@ from gradio.themes.utils import colors, fonts, sizes
 
 
 class ComplianceTheme(Base):
-    def __init__(self):
+    """Custom Gradio theme for compliance review tool.
+
+    Indigo primary + stone neutrals + small radius.
+    Noto Sans SC for CJK, IBM Plex Mono for code.
+    """
+
+    def __init__(self) -> None:
         super().__init__(
             primary_hue=colors.indigo,
             secondary_hue=colors.stone,
@@ -15,12 +23,12 @@ class ComplianceTheme(Base):
             radius_size=sizes.radius_sm,
             text_size=sizes.text_md,
             font=(
-                fonts.GoogleFont("Noto+Sans+SC"),
+                fonts.GoogleFont("Noto_Sans+SC"),
                 "system-ui",
                 "sans-serif",
             ),
             font_mono=(
-                fonts.GoogleFont("IBM+Plex+Mono"),
+                fonts.GoogleFont("IBM_Plex_Mono"),
                 "ui-monospace",
                 "monospace",
             ),
@@ -40,25 +48,25 @@ class ComplianceTheme(Base):
         )
 
 
-RISK_COLORS = {
+RISK_COLORS: dict[str, str] = {
     "high": "#DC2626",
     "medium": "#D97706",
     "low": "#059669",
 }
 
-RISK_BG_COLORS = {
+RISK_BG_COLORS: dict[str, str] = {
     "high": "#FEF2F2",
     "medium": "#FFFBEB",
     "low": "#ECFDF5",
 }
 
-RISK_LABELS = {
+RISK_LABELS: dict[str, str] = {
     "high": "🔴 明确违规",
     "medium": "🟡 潜在风险",
     "low": "🟢 无问题",
 }
 
-RISK_COLOR_MAP = {
+RISK_COLOR_MAP: dict[str, str] = {
     "high": RISK_COLORS["high"],
     "medium": RISK_COLORS["medium"],
     "low": RISK_COLORS["low"],

@@ -6,15 +6,26 @@ import re
 from loguru import logger
 from openai import OpenAI
 
-from config import ANALYSIS_TIMEOUT, DEEPSEEK_API_KEY, DEEPSEEK_BASE_URL, DEEPSEEK_MODEL, MAX_RETRIES
-from prompts import build_system_prompt, build_user_prompt
+from ai_shorttv.config import ANALYSIS_TIMEOUT, DEEPSEEK_API_KEY, DEEPSEEK_BASE_URL, DEEPSEEK_MODEL, MAX_RETRIES
+from ai_shorttv.prompts import build_system_prompt, build_user_prompt
 
 
 def analyze_compliance(
     script_text: str,
     enabled_rules: list[dict] | None = None,
-    progress=None,
+    progress: object | None = None,
 ) -> dict:
+    """Analyze script compliance against enabled rules via DeepSeek API.
+
+    Args:
+        script_text: Raw script content to analyze.
+        enabled_rules: List of rule dicts to check. Uses all rules if None.
+        progress: Gradio progress bar callback.
+
+    Returns:
+        Analysis result dict with keys: scenes, overall_risk, risk_counts,
+        summary. On error, includes 'error': True and 'error_message'.
+    """
     if progress:
         progress(0.1, desc="正在调用AI分析...")
 
@@ -23,11 +34,13 @@ def analyze_compliance(
     system_prompt = build_system_prompt(enabled_rules)
     user_prompt = build_user_prompt(script_text)
 
-    last_error = None
+    last_error: Exception | None = None
     for attempt in range(MAX_RETRIES + 1):
         try:
             if progress:
-                progress(0.3, desc=f"正在分析剧本...（尝试 {attempt + 1}）")
+                progress(
+                    0.3, desc=f"正在分析剧本...（尝试 {attempt + 1}）"
+                )
 
             response = client.chat.completions.create(
                 model=DEEPSEEK_MODEL,
@@ -48,28 +61,46 @@ def analyze_compliance(
 
         except Exception as e:
             last_error = e
-            logger.warning("分析请求失败（尝试 {}/{}）: {}", attempt + 1, MAX_RETRIES + 1, str(e))
+            logger.warning(
+                "分析请求失败（尝试 {}/{}）: {}",
+                attempt + 1,
+                MAX_RETRIES + 1,
+                str(e),
+            )
             if attempt < MAX_RETRIES:
                 continue
 
-    error_msg = f"分析失败: {str(last_error)}"
-    if "timeout" in str(last_error).lower():
+    error_msg = f"分析失败: {last_error}"
+    if last_error and "timeout" in str(last_error).lower():
         error_msg = "分析超时，请稍后重试或缩短剧本内容"
-    elif "api_key" in str(last_error).lower() or "auth" in str(last_error).lower():
+    elif last_error and (
+        "api_key" in str(last_error).lower()
+        or "auth" in str(last_error).lower()
+    ):
         error_msg = "API密钥无效，请检查DEEPSEEK_API_KEY环境变量"
-    elif "rate" in str(last_error).lower():
+    elif last_error and "rate" in str(last_error).lower():
         error_msg = "API调用频率超限，请稍后重试"
 
     return _error_result(error_msg)
 
 
 def _parse_response(raw_content: str) -> dict:
+    """Parse LLM response, trying multiple JSON extraction strategies.
+
+    Args:
+        raw_content: Raw text from LLM response.
+
+    Returns:
+        Parsed analysis dict, or error result if all strategies fail.
+    """
     try:
         return json.loads(raw_content)
     except json.JSONDecodeError:
         pass
 
-    json_match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", raw_content, re.DOTALL)
+    json_match = re.search(
+        r"```(?:json)?\s*(\{.*?\})\s*```", raw_content, re.DOTALL
+    )
     if json_match:
         try:
             return json.loads(json_match.group(1))
@@ -87,6 +118,14 @@ def _parse_response(raw_content: str) -> dict:
 
 
 def _error_result(message: str) -> dict:
+    """Build a standardized error result dict.
+
+    Args:
+        message: User-facing error message in Chinese.
+
+    Returns:
+        Error result dict compatible with the normal analysis schema.
+    """
     return {
         "scenes": [],
         "overall_risk": "low",

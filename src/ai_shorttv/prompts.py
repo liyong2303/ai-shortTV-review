@@ -1,21 +1,63 @@
 from __future__ import annotations
 
-DEFAULT_RULES = [
-    {"id": "values", "name": "价值观导向", "description": "拜金炫富、低俗擦边、宣扬不良价值观"},
-    {"id": "violence", "name": "暴力血腥", "description": "过度暴力描写、血腥画面暗示"},
-    {"id": "superstition", "name": "封建迷信", "description": "宣扬封建迷信思想"},
-    {"id": "pornography", "name": "涉黄涉赌", "description": "色情暗示、赌博情节"},
-    {"id": "history", "name": "历史人物", "description": "不当塑造历史人物形象"},
-    {"id": "redline", "name": "情节红线", "description": "反派未受惩罚、美化违法犯罪"},
-    {"id": "minor", "name": "未成年人保护", "description": "不当涉及未成年人的情节"},
-    {"id": "payment", "name": "付费合规", "description": "诱导消费、虚假宣传"},
+DEFAULT_RULES: list[dict[str, str]] = [
+    {
+        "id": "values",
+        "name": "价值观导向",
+        "description": "拜金炫富、低俗擦边、宣扬不良价值观",
+    },
+    {
+        "id": "violence",
+        "name": "暴力血腥",
+        "description": "过度暴力描写、血腥画面暗示",
+    },
+    {
+        "id": "superstition",
+        "name": "封建迷信",
+        "description": "宣扬封建迷信思想",
+    },
+    {
+        "id": "pornography",
+        "name": "涉黄涉赌",
+        "description": "色情暗示、赌博情节",
+    },
+    {
+        "id": "history",
+        "name": "历史人物",
+        "description": "不当塑造历史人物形象",
+    },
+    {
+        "id": "redline",
+        "name": "情节红线",
+        "description": "反派未受惩罚、美化违法犯罪",
+    },
+    {
+        "id": "minor",
+        "name": "未成年人保护",
+        "description": "不当涉及未成年人的情节",
+    },
+    {
+        "id": "payment",
+        "name": "付费合规",
+        "description": "诱导消费、虚假宣传",
+    },
 ]
 
 
-def build_system_prompt(enabled_rules: list[dict] | None = None) -> str:
+def build_system_prompt(
+    enabled_rules: list[dict[str, str]] | None = None,
+) -> str:
+    """Build the system prompt for compliance analysis.
+
+    Args:
+        enabled_rules: Rules to include. Defaults to DEFAULT_RULES.
+
+    Returns:
+        Complete system prompt string for the LLM.
+    """
     rules = enabled_rules or DEFAULT_RULES
     rules_text = "\n".join(
-        f"{i+1}. {r['name']}：{r['description']}"
+        f"{i + 1}. {r['name']}：{r['description']}"
         for i, r in enumerate(rules)
     )
 
@@ -65,4 +107,5 @@ def build_system_prompt(enabled_rules: list[dict] | None = None) -> str:
 
 
 def build_user_prompt(script_text: str) -> str:
+    """Build the user prompt containing the script to analyze."""
     return f"请审查以下剧本：\n\n{script_text}"

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from loguru import logger
 
-from config import HISTORY_DIR
+from ai_shorttv.config import HISTORY_DIR
 
 
 def save_analysis(
@@ -14,6 +14,16 @@ def save_analysis(
     result: dict,
     rules: list[dict] | None = None,
 ) -> str:
+    """Save an analysis result to a JSON file in history directory.
+
+    Args:
+        filename: Original script filename.
+        result: Analysis result dict from the analyzer.
+        rules: Rules used for this analysis.
+
+    Returns:
+        History ID string (timestamp + filename stem).
+    """
     HISTORY_DIR.mkdir(parents=True, exist_ok=True)
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -36,6 +46,12 @@ def save_analysis(
 
 
 def list_history() -> list[dict]:
+    """List all history records, newest first.
+
+    Returns:
+        List of history entry dicts with id, filename, timestamp,
+        overall_risk, and summary fields.
+    """
     if not HISTORY_DIR.exists():
         return []
 
@@ -44,20 +60,35 @@ def list_history() -> list[dict]:
         try:
             with open(filepath, "r", encoding="utf-8") as f:
                 record = json.load(f)
-            entries.append({
-                "id": record.get("id", filepath.stem),
-                "filename": record.get("filename", "未知"),
-                "timestamp": record.get("timestamp", ""),
-                "overall_risk": record.get("result", {}).get("overall_risk", "unknown"),
-                "summary": record.get("result", {}).get("summary", "")[:80],
-            })
+            entries.append(
+                {
+                    "id": record.get("id", filepath.stem),
+                    "filename": record.get("filename", "未知"),
+                    "timestamp": record.get("timestamp", ""),
+                    "overall_risk": record.get("result", {}).get(
+                        "overall_risk", "unknown"
+                    ),
+                    "summary": record.get("result", {})
+                    .get("summary", "")[:80],
+                }
+            )
         except Exception as e:
-            logger.warning("读取历史记录失败: {} - {}", filepath.name, e)
+            logger.warning(
+                "读取历史记录失败: {} - {}", filepath.name, e
+            )
 
     return entries
 
 
 def load_analysis(history_id: str) -> dict | None:
+    """Load a history record by ID.
+
+    Args:
+        history_id: History record identifier.
+
+    Returns:
+        Full record dict, or None if not found or parse error.
+    """
     filepath = HISTORY_DIR / f"{history_id}.json"
     if not filepath.exists():
         return None
@@ -71,8 +102,16 @@ def load_analysis(history_id: str) -> dict | None:
 
 
 def history_choices() -> list[tuple[str, str]]:
+    """Build dropdown choices for history selection UI.
+
+    Returns:
+        List of (display_label, history_id) tuples.
+    """
     entries = list_history()
     return [
-        (f"{e['filename']} ({e['timestamp'][:19]}) - {e['overall_risk']}", e["id"])
+        (
+            f"{e['filename']} ({e['timestamp'][:19]}) - {e['overall_risk']}",
+            e["id"],
+        )
         for e in entries
     ]

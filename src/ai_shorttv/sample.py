@@ -1,4 +1,6 @@
-SAMPLE_SCRIPT = """第一场：奢华登场
+from __future__ import annotations
+
+SAMPLE_SCRIPT: str = """第一场：奢华登场
 
 （夜晚，市中心顶级豪宅，灯光璀璨）
 
@@ -60,4 +62,4 @@ SAMPLE_SCRIPT = """第一场：奢华登场
 
 （全剧终）"""
 
-SAMPLE_SCRIPT_NAME = "示例短剧-霸总的复仇.txt"
+SAMPLE_SCRIPT_NAME: str = "示例短剧-霸总的复仇.txt"

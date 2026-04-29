@@ -1,21 +1,25 @@
 from __future__ import annotations
 
 import json
+import tempfile
 from pathlib import Path
 
 import gradio as gr
 from loguru import logger
 
-from analyzer import analyze_compliance
-from config import check_api_key
-from history import history_choices, list_history, load_analysis, save_analysis
-from parser import parse_script
-from rules import load_rules, rules_from_json, rules_to_json, save_rules
-from sample import SAMPLE_SCRIPT, SAMPLE_SCRIPT_NAME
-from theme import ComplianceTheme, RISK_COLOR_MAP, RISK_LABELS
+from ai_shorttv.analyzer import analyze_compliance
+from ai_shorttv.config import check_api_key
+from ai_shorttv.history import history_choices, list_history, load_analysis, save_analysis
+from ai_shorttv.parser import parse_script
+from ai_shorttv.rules import load_rules, rules_from_json, rules_to_json, save_rules
+from ai_shorttv.sample import SAMPLE_SCRIPT, SAMPLE_SCRIPT_NAME
+from ai_shorttv.theme import RISK_COLOR_MAP, RISK_LABELS, ComplianceTheme
 
 
-def _format_inline(result: dict, script_text: str) -> list[tuple[str, str | None]]:
+def _format_inline(
+    result: dict, script_text: str
+) -> list[tuple[str, str | None]]:
+    """Format analysis result as HighlightedText annotations."""
     if result.get("error"):
         return [(result.get("error_message", "分析失败"), None)]
 
@@ -33,14 +37,16 @@ def _format_inline(result: dict, script_text: str) -> list[tuple[str, str | None
         return annotations
 
     remaining = script_text
-    for risk_content, level in sorted(risk_contents.items(), key=lambda x: -len(x[0])):
+    for risk_content, level in sorted(
+        risk_contents.items(), key=lambda x: -len(x[0])
+    ):
         idx = remaining.find(risk_content)
         if idx == -1:
             continue
         if idx > 0:
             annotations.append((remaining[:idx], None))
         annotations.append((risk_content, level))
-        remaining = remaining[idx + len(risk_content):]
+        remaining = remaining[idx + len(risk_content) :]
 
     if remaining:
         annotations.append((remaining, None))
@@ -52,6 +58,7 @@ def _format_inline(result: dict, script_text: str) -> list[tuple[str, str | None
 
 
 def _format_summary(result: dict, filename: str) -> str:
+    """Format analysis result as Markdown risk summary report."""
     if result.get("error"):
         return f"## ❌ 分析失败\n\n{result.get('error_message', '未知错误')}"
 
@@ -99,17 +106,31 @@ def _format_summary(result: dict, filename: str) -> str:
 def _do_analyze(
     file_path: str | None,
     enabled_rule_names: list[str],
-    progress=gr.Progress(),
-):
+    progress: gr.Progress = None,  # type: ignore[assignment]
+) -> tuple[list[tuple[str, str | None]], str, dict]:
+    """Run compliance analysis on uploaded script file.
+
+    Args:
+        file_path: Path to uploaded script file.
+        enabled_rule_names: Names of rules to apply.
+        progress: Gradio progress bar callback.
+
+    Returns:
+        Tuple of (inline annotations, summary markdown, history dropdown update).
+    """
     if not file_path:
-        return None, "## 请先上传剧本文件", _empty_inline()
+        return _empty_inline(), "## 请先上传剧本文件", _update_history_dropdown()
 
     progress(0.05, desc="正在读取文件...")
 
     try:
         script = parse_script(file_path)
     except ValueError as e:
-        return None, f"## ❌ 文件读取失败\n\n{e}", _empty_inline()
+        return (
+            _empty_inline(),
+            f"## ❌ 文件读取失败\n\n{e}",
+            _update_history_dropdown(),
+        )
 
     all_rules = load_rules()
     enabled_rules = [r for r in all_rules if r["name"] in enabled_rule_names]
@@ -126,7 +147,7 @@ def _do_analyze(
 
     progress(0.95, desc="正在保存记录...")
 
-    history_id = save_analysis(
+    save_analysis(
         filename=script.filename,
         result=result,
         rules=enabled_rules,
@@ -140,8 +161,8 @@ def _do_analyze(
     return inline, summary, _update_history_dropdown()
 
 
-def _load_sample():
-    import tempfile
+def _load_sample() -> str:
+    """Write sample script to a temp file and return its path."""
     tmp = tempfile.NamedTemporaryFile(
         mode="w", suffix=".txt", delete=False, encoding="utf-8"
     )
@@ -150,17 +171,32 @@ def _load_sample():
     return tmp.name
 
 
-def _save_rules_json(json_str: str):
+def _save_rules_json(json_str: str) -> str:
+    """Parse and persist rules from JSON editor string.
+
+    Returns:
+        Status message with success or error details.
+    """
     rules, errors = rules_from_json(json_str)
     if errors:
-        return f"❌ 规则保存失败：\n" + "\n".join(f"- {e}" for e in errors)
+        return "❌ 规则保存失败：\n" + "\n".join(f"- {e}" for e in errors)
     save_errors = save_rules(rules)
     if save_errors:
-        return f"❌ 规则保存失败：\n" + "\n".join(f"- {e}" for e in save_errors)
+        return "❌ 规则保存失败：\n" + "\n".join(f"- {e}" for e in save_errors)
     return "✅ 规则已保存"
 
 
-def _load_history_record(history_id: str):
+def _load_history_record(
+    history_id: str,
+) -> tuple[list[tuple[str, str | None]], str]:
+    """Load a history record and format its results.
+
+    Args:
+        history_id: ID of the history record to load.
+
+    Returns:
+        Tuple of (inline annotations, summary markdown).
+    """
     if not history_id:
         return _empty_inline(), "## 请选择一条历史记录"
     record = load_analysis(history_id)
@@ -174,11 +210,13 @@ def _load_history_record(history_id: str):
     return inline, summary
 
 
-def _empty_inline():
+def _empty_inline() -> list[tuple[str, str | None]]:
+    """Return empty HighlightedText value."""
     return [("", None)]
 
 
-def _update_history_dropdown():
+def _update_history_dropdown() -> dict:
+    """Return gr.update dict to refresh history dropdown choices."""
     choices = history_choices()
     if not choices:
         return gr.update(choices=[], value=None)
@@ -200,11 +238,10 @@ WELCOME_MD = """## 📋 短剧合规预审工具
 
 
 def build_app() -> gr.Blocks:
+    """Construct and return the Gradio application."""
     rules = load_rules()
     rule_names = [r["name"] for r in rules]
     rules_json = rules_to_json(rules)
-
-    theme = ComplianceTheme()
 
     with gr.Blocks(title="短剧合规预审") as app:
         gr.Markdown("# 短剧合规预审")
@@ -282,7 +319,9 @@ def build_app() -> gr.Blocks:
             outputs=[rules_status],
         )
 
-        def _on_history_select(label_text: str):
+        def _on_history_select(label_text: str) -> tuple[
+            list[tuple[str, str | None]], str
+        ]:
             choices = history_choices()
             for label, hid in choices:
                 if label == label_text:
@@ -298,7 +337,8 @@ def build_app() -> gr.Blocks:
     return app
 
 
-def main():
+def main() -> None:
+    """Entry point: check config and launch Gradio app."""
     error = check_api_key()
     if error:
         logger.warning(error)

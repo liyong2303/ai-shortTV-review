@@ -1,4 +1,14 @@
 __pycache__/
 *.pyc
+*.pyo
 data/history/
 .env
+.venv/
+*.egg-info/
+dist/
+build/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
