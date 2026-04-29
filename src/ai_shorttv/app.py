@@ -7,7 +7,7 @@ from pathlib import Path
 import gradio as gr
 from loguru import logger
 
-from ai_shorttv.analyzer import analyze_compliance
+from ai_shorttv.analyzer import analyze_compliance, merge_scene_results
 from ai_shorttv.config import check_api_key
 from ai_shorttv.history import history_choices, list_history, load_analysis, save_analysis
 from ai_shorttv.parser import parse_script
@@ -107,43 +107,46 @@ def _do_analyze(
     file_path: str | None,
     enabled_rule_names: list[str],
     progress: gr.Progress = None,  # type: ignore[assignment]
-) -> tuple[list[tuple[str, str | None]], str, dict]:
-    """Run compliance analysis on uploaded script file.
+):
+    """Run compliance analysis on uploaded script file, yielding progressive results.
 
     Args:
         file_path: Path to uploaded script file.
         enabled_rule_names: Names of rules to apply.
         progress: Gradio progress bar callback.
 
-    Returns:
+    Yields:
         Tuple of (inline annotations, summary markdown, history dropdown update).
     """
     if not file_path:
-        return _empty_inline(), "## 请先上传剧本文件", _update_history_dropdown()
+        yield _empty_inline(), "## 请先上传剧本文件", _update_history_dropdown()
+        return
 
     progress(0.05, desc="正在读取文件...")
 
     try:
         script = parse_script(file_path)
     except ValueError as e:
-        return (
+        yield (
             _empty_inline(),
             f"## ❌ 文件读取失败\n\n{e}",
             _update_history_dropdown(),
         )
+        return
 
     all_rules = load_rules()
     enabled_rules = [r for r in all_rules if r["name"] in enabled_rule_names]
     if not enabled_rules:
         enabled_rules = all_rules
 
-    progress(0.1, desc="正在分析剧本...")
-
-    result = analyze_compliance(
-        script_text=script.raw_text,
+    for result in analyze_compliance(
+        script=script,
         enabled_rules=enabled_rules,
         progress=progress,
-    )
+    ):
+        inline = _format_inline(result, script.raw_text)
+        summary = _format_summary(result, script.filename)
+        yield inline, summary, gr.update()
 
     progress(0.95, desc="正在保存记录...")
 
@@ -153,12 +156,11 @@ def _do_analyze(
         rules=enabled_rules,
     )
 
-    inline = _format_inline(result, script.raw_text)
-    summary = _format_summary(result, script.filename)
-
     progress(1.0, desc="分析完成！")
 
-    return inline, summary, _update_history_dropdown()
+    inline = _format_inline(result, script.raw_text)
+    summary = _format_summary(result, script.filename)
+    yield inline, summary, _update_history_dropdown()
 
 
 def _load_sample() -> str:

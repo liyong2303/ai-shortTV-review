@@ -10,7 +10,9 @@ DEEPSEEK_BASE_URL: str = os.getenv(
 DEEPSEEK_MODEL: str = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
 
 MAX_SCRIPT_CHARS: int = 50000
+MAX_SCENE_CHARS: int = 30000
 ANALYSIS_TIMEOUT: int = 60
+SCENE_ANALYSIS_TIMEOUT: int = 30
 MAX_RETRIES: int = 1
 
 DATA_DIR: Path = Path(__file__).resolve().parent.parent.parent / "data"

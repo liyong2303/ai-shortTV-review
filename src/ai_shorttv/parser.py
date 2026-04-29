@@ -5,7 +5,7 @@ from pathlib import Path
 
 from loguru import logger
 
-from ai_shorttv.config import MAX_SCRIPT_CHARS
+from ai_shorttv.config import MAX_SCENE_CHARS, MAX_SCRIPT_CHARS
 
 
 @dataclass(frozen=True)
@@ -67,15 +67,18 @@ def parse_script(file_path: str) -> Script:
         )
 
     if len(raw_text) > MAX_SCRIPT_CHARS:
-        raise ValueError(
-            f"剧本过长: {len(raw_text)} 字符，"
-            f"最大支持 {MAX_SCRIPT_CHARS} 字符。请缩短后重试。"
+        logger.warning(
+            "剧本较长: {} 字符（建议 {} 字符以内），将分段分析",
+            len(raw_text),
+            MAX_SCRIPT_CHARS,
         )
 
     if not raw_text.strip():
         raise ValueError("剧本内容为空，请检查文件")
 
-    return Script(filename=path.name, raw_text=raw_text, scenes=scenes)
+    expanded = _expand_long_scenes(scenes, MAX_SCENE_CHARS)
+
+    return Script(filename=path.name, raw_text=raw_text, scenes=expanded)
 
 
 def _read_txt(path: Path) -> str:
@@ -225,3 +228,56 @@ def _read_docx(path: Path) -> tuple[str, list[Scene]]:
         )
 
     return raw_text, scenes
+
+
+def _expand_long_scenes(
+    scenes: list[Scene], max_chars: int
+) -> list[Scene]:
+    """Split scenes whose content exceeds max_chars by paragraphs.
+
+    Args:
+        scenes: Original scene list.
+        max_chars: Maximum characters per scene.
+
+    Returns:
+        Scene list with long scenes split into numbered sub-scenes.
+    """
+    result: list[Scene] = []
+    for scene in scenes:
+        if len(scene.content) <= max_chars:
+            result.append(scene)
+            continue
+
+        logger.info(
+            "场景 {} 超长（{} 字符），按段落拆分",
+            scene.scene_num,
+            len(scene.content),
+        )
+
+        paragraphs = [p.strip() for p in scene.content.split("\n\n") if p.strip()]
+        chunks: list[str] = []
+        current_chunk: list[str] = []
+        current_len = 0
+
+        for para in paragraphs:
+            if current_len + len(para) + 2 > max_chars and current_chunk:
+                chunks.append("\n\n".join(current_chunk))
+                current_chunk = []
+                current_len = 0
+            current_chunk.append(para)
+            current_len += len(para) + 2
+
+        if current_chunk:
+            chunks.append("\n\n".join(current_chunk))
+
+        for i, chunk in enumerate(chunks):
+            sub_num = scene.scene_num * 100 + i + 1
+            result.append(
+                Scene(
+                    scene_num=sub_num,
+                    content=chunk,
+                    parts=[ScriptPart(type="narration", text=chunk)],
+                )
+            )
+
+    return result
