@@ -1,0 +1,10 @@
+[
+  {"id": "values", "name": "价值观导向", "description": "拜金炫富、低俗擦边、宣扬不良价值观"},
+  {"id": "violence", "name": "暴力血腥", "description": "过度暴力描写、血腥画面暗示"},
+  {"id": "superstition", "name": "封建迷信", "description": "宣扬封建迷信思想"},
+  {"id": "pornography", "name": "涉黄涉赌", "description": "色情暗示、赌博情节"},
+  {"id": "history", "name": "历史人物", "description": "不当塑造历史人物形象"},
+  {"id": "redline", "name": "情节红线", "description": "反派未受惩罚、美化违法犯罪"},
+  {"id": "minor", "name": "未成年人保护", "description": "不当涉及未成年人的情节"},
+  {"id": "payment", "name": "付费合规", "description": "诱导消费、虚假宣传"}
+]
