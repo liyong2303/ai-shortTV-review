@@ -219,7 +219,10 @@ class TestAnalyzeCompliance:
 
     def _make_script(self, scene_count: int) -> Script:
         scenes = [
-            Scene(scene_num=i + 1, content=f"场景{i + 1}内容")
+            Scene(
+                scene_num=i + 1,
+                content=f"第{i + 1}场 他拿出了武器准备犯罪",
+            )
             for i in range(scene_count)
         ]
         return Script(

@@ -15,6 +15,7 @@ from ai_shorttv.config import (
     SCENE_ANALYSIS_TIMEOUT,
 )
 from ai_shorttv.parser import Script
+from ai_shorttv.prefilter import prefilter_scene
 from ai_shorttv.prompts import build_scene_system_prompt, build_user_prompt
 
 
@@ -94,12 +95,29 @@ def analyze_compliance(
     scenes = script.scenes
     total = len(scenes)
     scene_results: list[dict] = []
+    skipped = 0
 
     if not scenes:
         yield _error_result("剧本没有可分析的场景")
         return
 
     for i, scene in enumerate(scenes):
+        if not prefilter_scene(scene.content, enabled_rules):
+            skipped += 1
+            result: dict = {
+                "scene_number": scene.scene_num,
+                "risks": [],
+                "skipped": True,
+            }
+            scene_results.append(result)
+            if progress:
+                progress(
+                    (i + 1) / total,
+                    desc=f"第{i + 1}场/共{total}场（跳过{skipped}场安全场景）",
+                )
+            yield merge_scene_results(scene_results, total)
+            continue
+
         if progress:
             progress(
                 (i + 1) / total,
