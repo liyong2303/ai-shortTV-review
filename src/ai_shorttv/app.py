@@ -9,6 +9,7 @@ from loguru import logger
 
 from ai_shorttv.analyzer import analyze_compliance, merge_scene_results
 from ai_shorttv.config import check_api_key
+from ai_shorttv.exporter import export_pdf, export_word
 from ai_shorttv.history import history_choices, list_history, load_analysis, save_analysis
 from ai_shorttv.parser import parse_script
 from ai_shorttv.rules import load_rules, rules_from_json, rules_to_json, save_rules
@@ -156,6 +157,10 @@ def _do_analyze(
         rules=enabled_rules,
     )
 
+    global _last_result, _last_filename  # noqa: PLW0603
+    _last_result = result
+    _last_filename = script.filename
+
     progress(1.0, desc="分析完成！")
 
     inline = _format_inline(result, script.raw_text)
@@ -223,6 +228,24 @@ def _update_history_dropdown() -> dict:
     if not choices:
         return gr.update(choices=[], value=None)
     return gr.update(choices=[c[0] for c in choices], value=None)
+
+
+_last_result: dict = {}
+_last_filename: str = ""
+
+
+def _export_pdf_click() -> str | None:
+    """Export current analysis result as PDF."""
+    if not _last_result or _last_result.get("error"):
+        return None
+    return export_pdf(_last_result, _last_filename)
+
+
+def _export_word_click() -> str | None:
+    """Export current analysis result as Word."""
+    if not _last_result or _last_result.get("error"):
+        return None
+    return export_word(_last_result, _last_filename)
 
 
 WELCOME_MD = """## 📋 短剧合规预审工具
@@ -303,6 +326,17 @@ def build_app() -> gr.Blocks:
                     with gr.Tab("风险摘要"):
                         summary_output = gr.Markdown(WELCOME_MD)
 
+                with gr.Row():
+                    export_pdf_btn = gr.Button(
+                        "导出 PDF", variant="secondary", size="sm"
+                    )
+                    export_word_btn = gr.Button(
+                        "导出 Word", variant="secondary", size="sm"
+                    )
+                    export_file = gr.File(
+                        label="下载报告", visible=True
+                    )
+
         # ---- Events ----
         analyze_btn.click(
             fn=_do_analyze,
@@ -334,6 +368,16 @@ def build_app() -> gr.Blocks:
             fn=_on_history_select,
             inputs=[history_dropdown],
             outputs=[inline_output, summary_output],
+        )
+
+        export_pdf_btn.click(
+            fn=_export_pdf_click,
+            outputs=[export_file],
+        )
+
+        export_word_btn.click(
+            fn=_export_word_click,
+            outputs=[export_file],
         )
 
     return app

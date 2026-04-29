@@ -12,6 +12,7 @@ dependencies = [
     "openai>=1.0",
     "python-docx>=0.8",
     "loguru>=0.7",
+    "reportlab>=4.0",
 ]
 
 [project.scripts]
@@ -60,7 +61,7 @@ warn_unused_ignores = true
 disallow_untyped_defs = true
 
 [[tool.mypy.overrides]]
-module = ["gradio.*", "docx.*"]
+module = ["gradio.*", "docx.*", "reportlab.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
