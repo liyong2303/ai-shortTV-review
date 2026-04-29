@@ -238,8 +238,15 @@ class TestAnalyzeCompliance:
         response.choices = [choice]
         return response
 
+    @patch("ai_shorttv.analyzer.load_scene_cache", return_value=None)
+    @patch("ai_shorttv.analyzer.save_scene_cache")
     @patch("ai_shorttv.analyzer.OpenAI")
-    def test_yields_per_scene(self, mock_openai_cls: MagicMock) -> None:
+    def test_yields_per_scene(
+        self,
+        mock_openai_cls: MagicMock,
+        mock_save_cache: MagicMock,
+        mock_load_cache: MagicMock,
+    ) -> None:
         mock_client = MagicMock()
         mock_openai_cls.return_value = mock_client
 
@@ -252,8 +259,15 @@ class TestAnalyzeCompliance:
         results = list(analyze_compliance(script))
         assert len(results) == 2
 
+    @patch("ai_shorttv.analyzer.load_scene_cache", return_value=None)
+    @patch("ai_shorttv.analyzer.save_scene_cache")
     @patch("ai_shorttv.analyzer.OpenAI")
-    def test_error_recovery(self, mock_openai_cls: MagicMock) -> None:
+    def test_error_recovery(
+        self,
+        mock_openai_cls: MagicMock,
+        mock_save_cache: MagicMock,
+        mock_load_cache: MagicMock,
+    ) -> None:
         mock_client = MagicMock()
         mock_openai_cls.return_value = mock_client
 

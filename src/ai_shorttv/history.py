@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import datetime
 from pathlib import Path
 
 from loguru import logger
 
-from ai_shorttv.config import HISTORY_DIR
+from ai_shorttv.config import CACHE_DIR, HISTORY_DIR
 
 
 def save_analysis(
@@ -115,3 +116,77 @@ def history_choices() -> list[tuple[str, str]]:
         )
         for e in entries
     ]
+
+
+def _content_hash(scene_content: str, rule_ids: list[str]) -> str:
+    """Compute MD5 hash of scene content + sorted rule IDs for cache key.
+
+    Args:
+        scene_content: Text content of the scene.
+        rule_ids: List of rule ID strings.
+
+    Returns:
+        Hex digest string.
+    """
+    key = scene_content + "|" + ",".join(sorted(rule_ids))
+    return hashlib.md5(key.encode("utf-8")).hexdigest()
+
+
+def save_scene_cache(
+    scene_content: str,
+    rule_ids: list[str],
+    result: dict,
+) -> None:
+    """Cache a scene analysis result keyed by content hash.
+
+    Args:
+        scene_content: Text content of the scene.
+        rule_ids: List of rule ID strings used for analysis.
+        result: Scene analysis result dict.
+    """
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    content_hash = _content_hash(scene_content, rule_ids)
+    filepath = CACHE_DIR / f"{content_hash}.json"
+
+    record = {
+        "hash": content_hash,
+        "content_preview": scene_content[:100],
+        "rule_ids": rule_ids,
+        "result": result,
+        "timestamp": datetime.now().isoformat(),
+    }
+
+    try:
+        with open(filepath, "w", encoding="utf-8") as f:
+            json.dump(record, f, ensure_ascii=False, indent=2)
+        logger.debug("场景缓存已保存: {}", content_hash[:8])
+    except Exception as e:
+        logger.warning("场景缓存保存失败: {}", e)
+
+
+def load_scene_cache(
+    scene_content: str,
+    rule_ids: list[str],
+) -> dict | None:
+    """Look up cached scene result by content hash.
+
+    Args:
+        scene_content: Text content of the scene.
+        rule_ids: List of rule ID strings used for analysis.
+
+    Returns:
+        Cached result dict, or None if not found or parse error.
+    """
+    content_hash = _content_hash(scene_content, rule_ids)
+    filepath = CACHE_DIR / f"{content_hash}.json"
+
+    if not filepath.exists():
+        return None
+
+    try:
+        with open(filepath, "r", encoding="utf-8") as f:
+            record = json.load(f)
+        return record.get("result")
+    except Exception as e:
+        logger.warning("场景缓存加载失败: {} - {}", content_hash[:8], e)
+        return None

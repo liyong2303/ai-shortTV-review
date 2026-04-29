@@ -18,6 +18,7 @@ MAX_RETRIES: int = 1
 DATA_DIR: Path = Path(__file__).resolve().parent.parent.parent / "data"
 RULES_FILE: Path = DATA_DIR / "rules.json"
 HISTORY_DIR: Path = DATA_DIR / "history"
+CACHE_DIR: Path = DATA_DIR / "cache"
 
 
 def check_api_key() -> str | None:

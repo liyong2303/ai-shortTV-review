@@ -14,9 +14,14 @@ from ai_shorttv.config import (
     MAX_RETRIES,
     SCENE_ANALYSIS_TIMEOUT,
 )
+from ai_shorttv.history import load_scene_cache, save_scene_cache
 from ai_shorttv.parser import Script
 from ai_shorttv.prefilter import prefilter_scene
-from ai_shorttv.prompts import build_scene_system_prompt, build_user_prompt
+from ai_shorttv.prompts import (
+    DEFAULT_RULES,
+    build_scene_system_prompt,
+    build_user_prompt,
+)
 
 
 def analyze_scene(
@@ -96,6 +101,9 @@ def analyze_compliance(
     total = len(scenes)
     scene_results: list[dict] = []
     skipped = 0
+    rule_ids = sorted(
+        r["id"] for r in (enabled_rules or DEFAULT_RULES)
+    )
 
     if not scenes:
         yield _error_result("剧本没有可分析的场景")
@@ -114,6 +122,19 @@ def analyze_compliance(
                 progress(
                     (i + 1) / total,
                     desc=f"第{i + 1}场/共{total}场（跳过{skipped}场安全场景）",
+                )
+            yield merge_scene_results(scene_results, total)
+            continue
+
+        cached = load_scene_cache(scene.content, rule_ids)
+        if cached is not None:
+            cached["scene_number"] = scene.scene_num
+            cached["cached"] = True
+            scene_results.append(cached)
+            if progress:
+                progress(
+                    (i + 1) / total,
+                    desc=f"第{i + 1}场/共{total}场（命中缓存）",
                 )
             yield merge_scene_results(scene_results, total)
             continue
@@ -137,6 +158,10 @@ def analyze_compliance(
             )
 
         scene_results.append(result)
+
+        if not result.get("error"):
+            save_scene_cache(scene.content, rule_ids, result)
+
         yield merge_scene_results(scene_results, total)
 
 
